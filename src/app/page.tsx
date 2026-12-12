@@ -34,8 +34,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   if (!userId) redirect("/login");
 
   const tab = catalogTabFrom(status);
-  const catalog = getPublicQuizCatalog();
-  const knowledgeCatalog = readKnowledgeCatalog();
+  const [catalog, knowledgeCatalog] = await Promise.all([
+    getPublicQuizCatalog(),
+    readKnowledgeCatalog(),
+  ]);
   const quizzes = catalog.quizzes.map(toQuizSummary);
   const [stats, analyticsReport] = await Promise.all([
     getOwnedQuizAttemptStats(userId),
