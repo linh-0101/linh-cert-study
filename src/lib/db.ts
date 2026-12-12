@@ -1,3 +1,3 @@
 import "server-only";
 
-export { getDatabase } from "./db-core";
+export { getDatabase, migrateDatabase } from "./db-core";
