@@ -22,18 +22,18 @@ export type FinalAttemptUpdate = Pick<
 };
 
 export interface AttemptRepository {
-  ensureUser(userId: string, displayName: string, now: string): void;
-  countFinalized(userId: string, quizId: string): number;
-  findInProgress(userId: string, quizId: string): Attempt | null;
-  findOwnedById(userId: string, attemptId: string): Attempt | null;
-  create(attempt: Attempt): void;
+  ensureUser(userId: string, displayName: string, now: string): Promise<void>;
+  countFinalized(userId: string, quizId: string): Promise<number>;
+  findInProgress(userId: string, quizId: string): Promise<Attempt | null>;
+  findOwnedById(userId: string, attemptId: string): Promise<Attempt | null>;
+  create(attempt: Attempt): Promise<void>;
   saveProgress(
     userId: string,
     attemptId: string,
     expectedVersion: number,
     updates: ProgressUpdate[],
     now: string,
-  ): Attempt | null;
+  ): Promise<Attempt | null>;
   finalize(
     userId: string,
     attemptId: string,
