@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, real, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgTable, real, text, uniqueIndex, timestamp } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -56,6 +56,21 @@ export const attemptAnswers = pgTable("attempt_answers", {
   index("attempt_answers_attempt_order_idx").on(table.attemptId, table.questionOrder),
   uniqueIndex("attempt_answers_attempt_question_idx").on(table.attemptId, table.questionId),
 ]);
+
+export const quizDocuments = pgTable("quiz_documents", {
+  sourceFile: text("source_file").primaryKey(),
+  markdown: text("markdown").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const knowledgeDocuments = pgTable("knowledge_documents", {
+  sourceFile: text("source_file").primaryKey(),
+  markdown: text("markdown").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type QuizDocumentRow = typeof quizDocuments.$inferSelect;
+export type KnowledgeDocumentRow = typeof knowledgeDocuments.$inferSelect;
 
 export type UserRow = typeof users.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
