@@ -340,7 +340,7 @@ export async function getOwnedAttemptWorkspace(
   attemptId: string,
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) return null;
   return toWorkspace(await expireIfNeeded(stored, dependencies));
 }
@@ -352,7 +352,7 @@ export async function getOwnedAttemptReview(
 ) {
   const stored = dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) return null;
-  const attempt = expireIfNeeded(stored, dependencies);
+  const attempt = await expireIfNeeded(stored, dependencies);
   if (attempt.status === "in_progress") return null;
   if (attempt.settings.reviewMode === "never") {
     throw new AttemptApplicationError("REVIEW_DISABLED", "Review is disabled for this quiz.");
