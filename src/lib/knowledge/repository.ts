@@ -1,17 +1,12 @@
 import "server-only";
 
-import fs from "node:fs";
-import path from "node:path";
+import { asc } from "drizzle-orm";
 
+import { knowledgeDocuments as knowledgeDocumentsTable } from "@/db/schema";
+import { getDatabase } from "@/lib/db";
 import { validateKnowledgeDocument } from "./catalog-validation";
 import { KnowledgeFormatError, parseKnowledgeMarkdown } from "./parser";
-import type {
-  KnowledgeDocument,
-  KnowledgeDocumentSummary,
-  KnowledgeTopic,
-} from "./types";
-
-const knowledgeDirectory = path.join(process.cwd(), "content", "knowledge");
+import type { KnowledgeDocument, KnowledgeDocumentSummary, KnowledgeTopic } from "./types";
 
 export type KnowledgeCatalog = {
   documents: KnowledgeDocument[];
@@ -19,34 +14,21 @@ export type KnowledgeCatalog = {
   errors: KnowledgeFormatError[];
 };
 
-export function readKnowledgeCatalog(): KnowledgeCatalog {
-  if (!fs.existsSync(knowledgeDirectory)) {
-    return { documents: [], topics: new Map(), errors: [] };
-  }
-
+export async function readKnowledgeCatalog(): Promise<KnowledgeCatalog> {
   const documents: KnowledgeDocument[] = [];
   const topics = new Map<string, KnowledgeTopic>();
   const errors: KnowledgeFormatError[] = [];
-  const files = fs.readdirSync(knowledgeDirectory)
-    .filter((file) => file.endsWith(".md"))
-    .toSorted((a, b) => a.localeCompare(b));
-
-  for (const file of files) {
+  const rows = await getDatabase().select().from(knowledgeDocumentsTable).orderBy(asc(knowledgeDocumentsTable.sourceFile));
+  for (const row of rows) {
     try {
-      const document = parseKnowledgeMarkdown(
-        fs.readFileSync(path.join(knowledgeDirectory, file), "utf8"),
-        file,
-      );
+      const document = parseKnowledgeMarkdown(row.markdown, row.sourceFile);
       validateKnowledgeDocument(document, topics);
       for (const topic of document.topics) topics.set(topic.id, topic);
       documents.push(document);
     } catch (error) {
-      errors.push(error instanceof KnowledgeFormatError
-        ? error
-        : new KnowledgeFormatError(file, error instanceof Error ? error.message : "unknown error"));
+      errors.push(error instanceof KnowledgeFormatError ? error : new KnowledgeFormatError(row.sourceFile, error instanceof Error ? error.message : "unknown error"));
     }
   }
-
   return { documents, topics, errors };
 }
 
