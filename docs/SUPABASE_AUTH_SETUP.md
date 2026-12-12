@@ -17,7 +17,7 @@ The Supabase URL and publishable key are intended for client-side project identi
 
 Set `DATABASE_URL` to the Supabase PostgreSQL connection string (use the session pooler connection string for serverless deployments when recommended by Supabase). Keep the password private and store this value only in Vercel Environment Variables and local `.env.local`.
 
-Before first use, run `bun run db:migrate` from a trusted local environment with `DATABASE_URL` set. This creates the `users`, `attempts`, and `attempt_answers` tables. The migration is safe to re-run.
+Before first use, run `bun run db:migrate` from a trusted local environment with `DATABASE_URL` set. This creates the app tables, including quiz/knowledge Markdown and private quiz image assets. The migration is safe to re-run.
 
 ## Supabase dashboard
 
@@ -36,15 +36,14 @@ Before first use, run `bun run db:migrate` from a trusted local environment with
 - The application only establishes a session for an email that appears in `STUDY_ALLOWED_EMAILS`.
 - Private quiz files, dumps, answer keys, and personal study notes must stay outside this public repository.
 
-
 ## Import private quiz and knowledge content
 
-Quiz and knowledge Markdown files are stored in PostgreSQL at runtime. Keep the source files on your private machine; do not commit them to this public repository.
+Quiz/knowledge Markdown and quiz image assets are stored in PostgreSQL at runtime. Keep the source files on your private machine; do not commit them to this public repository.
 
 1. Configure `DATABASE_URL` locally using the Supabase PostgreSQL connection string.
-2. Put quiz Markdown files in `content/quizzes/` and knowledge Markdown files in `content/knowledge/`.
+2. Put quiz Markdown files in `content/quizzes/`, knowledge Markdown files in `content/knowledge/`, and referenced image files in their matching relative paths under `content/quizzes/`.
 3. Run `bun run db:migrate` to create/update the PostgreSQL schema.
-4. Run `bun run db:import-content` to validate and upsert the local Markdown files into Supabase.
+4. Run `bun run db:import-content` to validate and upsert the Markdown and supported image files into Supabase PostgreSQL.
 5. Check `/api/health` after the application is deployed.
 
-The import command only uploads Markdown files from those two local directories. It does not upload Word dumps, PDFs, answer-key files, or any other file type. Keep `DATABASE_URL` secret and never paste it into source control.
+The import command only uploads Markdown files from the two content directories and supported image files (AVIF, GIF, JPEG, JPG, PNG, SVG, WEBP) from the quiz content directory. It does not upload Word dumps, PDFs, answer-key files, or other file types. Image URLs are served only to authenticated sessions. Keep `DATABASE_URL` secret and never paste it into source control.
