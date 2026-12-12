@@ -37,7 +37,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const catalog = getPublicQuizCatalog();
   const knowledgeCatalog = readKnowledgeCatalog();
   const quizzes = catalog.quizzes.map(toQuizSummary);
-  const stats = getOwnedQuizAttemptStats(userId);
+  const [stats, analyticsReport] = await Promise.all([
+    getOwnedQuizAttemptStats(userId),
+    tab === "analytics" ? getOwnedAnalyticsReport(userId) : Promise.resolve(null),
+  ]);
 
   return (
     <main className="mx-auto min-h-svh w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -57,7 +60,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         initialTab={tab}
         analytics={tab === "analytics" ? (
           <AnalyticsView
-            report={getOwnedAnalyticsReport(userId)}
+            report={analyticsReport!}
             filter={analyticsSubjectFrom(subject)}
             showErrors={process.env.NODE_ENV === "development"}
           />
