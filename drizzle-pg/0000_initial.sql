@@ -51,7 +51,6 @@ CREATE INDEX IF NOT EXISTS "attempts_quiz_submitted_idx" ON "attempts" ("quiz_id
 CREATE INDEX IF NOT EXISTS "attempt_answers_attempt_order_idx" ON "attempt_answers" ("attempt_id", "question_order");
 CREATE UNIQUE INDEX IF NOT EXISTS "attempt_answers_attempt_question_idx" ON "attempt_answers" ("attempt_id", "question_id");
 
-
 CREATE TABLE IF NOT EXISTS "quiz_documents" (
   "source_file" text PRIMARY KEY NOT NULL,
   "markdown" text NOT NULL,
@@ -60,5 +59,11 @@ CREATE TABLE IF NOT EXISTS "quiz_documents" (
 CREATE TABLE IF NOT EXISTS "knowledge_documents" (
   "source_file" text PRIMARY KEY NOT NULL,
   "markdown" text NOT NULL,
+  "updated_at" timestamptz DEFAULT now() NOT NULL
+);
+CREATE TABLE IF NOT EXISTS "quiz_assets" (
+  "asset_path" text PRIMARY KEY NOT NULL,
+  "content_type" text NOT NULL,
+  "data" bytea NOT NULL,
   "updated_at" timestamptz DEFAULT now() NOT NULL
 );
