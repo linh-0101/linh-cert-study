@@ -13,6 +13,12 @@ Set these environment variables in the deployment platform (and in local `.env.l
 
 The Supabase URL and publishable key are intended for client-side project identification; never use or share the Supabase service-role/secret key. Do not commit real environment values to this public repository.
 
+## PostgreSQL database
+
+Set `DATABASE_URL` to the Supabase PostgreSQL connection string (use the session pooler connection string for serverless deployments when recommended by Supabase). Keep the password private and store this value only in Vercel Environment Variables and local `.env.local`.
+
+Before first use, run `bun run db:migrate` from a trusted local environment with `DATABASE_URL` set. This creates the `users`, `attempts`, and `attempt_answers` tables. The migration is safe to re-run.
+
 ## Supabase dashboard
 
 1. Open Authentication → Providers → Email and enable email sign-in.
