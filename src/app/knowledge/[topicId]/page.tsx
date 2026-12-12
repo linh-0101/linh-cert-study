@@ -24,14 +24,14 @@ export default async function KnowledgePage({ params, searchParams }: {
 
   const [{ topicId }, { subject }] = await Promise.all([params, searchParams]);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(topicId)) notFound();
-  const catalog = readKnowledgeCatalog();
+  const catalog = await readKnowledgeCatalog();
   const document = catalog.documents.find((item) => item.subject === topicId);
   if (document) return <KnowledgeDocumentView document={document} />;
 
   const topic = catalog.topics.get(topicId);
   if (!topic) notFound();
 
-  const report = getOwnedAnalyticsReport(userId);
+  const report = await getOwnedAnalyticsReport(userId);
   const stats = report.subjects.find((item) => item.subject === topic.subject)?.topics.find((item) => item.topicId === topicId);
   return <KnowledgeLessonView topic={topic} stats={stats} filter={analyticsSubjectFrom(subject)} />;
 }
