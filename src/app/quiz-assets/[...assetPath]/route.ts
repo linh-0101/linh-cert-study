@@ -1,44 +1,37 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-
+import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
-const contentDirectory = path.join(process.cwd(), "content", "quizzes");
-const contentTypes: Record<string, string> = {
-  ".avif": "image/avif",
-  ".gif": "image/gif",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".webp": "image/webp",
-};
+import { quizAssets } from "@/db/schema";
+import { getDatabase } from "@/lib/db";
+import { getSessionUserId } from "@/lib/auth/session";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ assetPath: string[] }> },
 ) {
+  const userId = await getSessionUserId();
+  if (!userId) return new Response("Not found", { status: 404 });
+
   const { assetPath } = await params;
-  if (assetPath.length === 0 || assetPath.some((segment) => !segment || segment === "." || segment === "..")) {
-    notFound();
-  }
+  if (assetPath.length === 0 || assetPath.some((segment) =>
+    !segment || segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\\\")
+  )) notFound();
 
-  const filename = path.resolve(contentDirectory, ...assetPath);
-  if (!filename.startsWith(`${contentDirectory}${path.sep}`)) notFound();
+  const key = assetPath.join("/");
+  const asset = await getDatabase().select({
+    contentType: quizAssets.contentType,
+    data: quizAssets.data,
+  }).from(quizAssets).where(eq(quizAssets.assetPath, key)).limit(1);
 
-  const contentType = contentTypes[path.extname(filename).toLowerCase()];
-  if (!contentType) notFound();
-
-  try {
-    const file = await fs.readFile(filename);
-    return new Response(file, {
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    notFound();
-  }
+  if (!asset[0]) notFound();
+  return new Response(asset[0].data, {
+    headers: {
+      "Content-Type": asset[0].contentType,
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
