@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { QuizWorkspace } from "@/components/quiz-workspace";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getQuizById } from "@/lib/quizzes/repository";
 
 type QuizPageProps = { params: Promise<{ quizId: string }> };
@@ -32,6 +33,7 @@ export async function generateMetadata({ params }: QuizPageProps): Promise<Metad
 }
 
 export default async function QuizPage({ params }: QuizPageProps) {
+  if (!await getSessionUserId()) redirect("/login");
   const { quizId } = await params;
   const quiz = getQuizById(quizId);
   if (!quiz) notFound();
