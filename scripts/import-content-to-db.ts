@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { getDatabase } from "../src/lib/db";
-import { knowledgeDocuments, quizDocuments } from "../src/db/schema";
+import { knowledgeDocuments, quizAssets, quizDocuments } from "../src/db/schema";
 import { validateKnowledgeDocument } from "../src/lib/knowledge/catalog-validation";
 import { parseKnowledgeMarkdown } from "../src/lib/knowledge/parser";
 import type { KnowledgeTopic } from "../src/lib/knowledge/types";
@@ -11,6 +11,15 @@ import { parseQuizMarkdown } from "../src/lib/quizzes/parser";
 const root = process.cwd();
 const quizDirectory = path.join(root, "content", "quizzes");
 const knowledgeDirectory = path.join(root, "content", "knowledge");
+const assetContentTypes: Record<string, string> = {
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+};
 
 async function markdownFiles(directory: string) {
   try {
@@ -22,6 +31,25 @@ async function markdownFiles(directory: string) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
+}
+
+async function assetFiles(directory: string, baseDirectory = directory): Promise<string[]> {
+  let entries: Awaited<ReturnType<typeof fs.readdir>>;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await assetFiles(fullPath, baseDirectory));
+    else if (entry.isFile() && assetContentTypes[path.extname(entry.name).toLowerCase()]) {
+      files.push(path.relative(baseDirectory, fullPath).split(path.sep).join("/"));
+    }
+  }
+  return files.sort((a, b) => a.localeCompare(b));
 }
 
 const quizRows: Array<{ sourceFile: string; markdown: string }> = [];
@@ -56,8 +84,18 @@ for (const reference of topicReferences) {
   }
 }
 
-if (quizRows.length === 0 && knowledgeRows.length === 0) {
-  throw new Error("No Markdown content found. Add private files under content/quizzes and/or content/knowledge.");
+const assetRows: Array<{ assetPath: string; contentType: string; data: Buffer }> = [];
+for (const assetPath of await assetFiles(quizDirectory)) {
+  const extension = path.extname(assetPath).toLowerCase();
+  assetRows.push({
+    assetPath,
+    contentType: assetContentTypes[extension],
+    data: await fs.readFile(path.join(quizDirectory, ...assetPath.split("/"))),
+  });
+}
+
+if (quizRows.length === 0 && knowledgeRows.length === 0 && assetRows.length === 0) {
+  throw new Error("No content found. Add private files under content/quizzes and/or content/knowledge.");
 }
 
 const db = getDatabase();
@@ -70,6 +108,10 @@ await db.transaction(async (tx) => {
     await tx.insert(knowledgeDocuments).values(row)
       .onConflictDoUpdate({ target: knowledgeDocuments.sourceFile, set: { markdown: row.markdown, updatedAt: new Date() } });
   }
+  for (const row of assetRows) {
+    await tx.insert(quizAssets).values(row)
+      .onConflictDoUpdate({ target: quizAssets.assetPath, set: { contentType: row.contentType, data: row.data, updatedAt: new Date() } });
+  }
 });
 
-console.log(`Content import complete: ${quizRows.length} quizzes, ${knowledgeRows.length} knowledge documents.`);
+console.log(`Content import complete: ${quizRows.length} quizzes, ${knowledgeRows.length} knowledge documents, ${assetRows.length} image assets.`);
