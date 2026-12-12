@@ -1,26 +1,31 @@
 # Invite-only email authentication
 
-This repository uses Supabase Auth for email magic-link sign-in. Only addresses listed in `STUDY_ALLOWED_EMAILS` can request a link or establish an application session.
+The app uses Supabase Auth email OTP/magic links. The application allowlist is enforced server-side by `STUDY_ALLOWED_EMAILS`.
 
-## Environment variables
+## Values to configure
 
-Configure these on the deployment platform (never commit real values):
+Set these environment variables in the deployment platform (and in local `.env.local` for development):
 
-- `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase publishable/anon key.
-- `NEXT_PUBLIC_SITE_URL`: canonical application origin, for example `https://study.example.com`.
-- `STUDY_ALLOWED_EMAILS`: comma-separated list of invited email addresses, compared case-insensitively.
+- `NEXT_PUBLIC_SUPABASE_URL=https://folrhijeceoskqverxmy.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the Supabase publishable key (the `sb_publishable_...` value).
+- `NEXT_PUBLIC_SITE_URL`: exact public origin of the deployed app, without a trailing slash.
+- `STUDY_ALLOWED_EMAILS`: comma-separated invited email addresses.
 
-Do not use a service-role key in the browser or commit any key to this repository.
+The Supabase URL and publishable key are intended for client-side project identification; never use or share the Supabase service-role/secret key. Do not commit real environment values to this public repository.
 
 ## Supabase dashboard
 
-1. Create a Supabase project.
-2. In Authentication → Providers → Email, enable email sign-in and configure the email template to use the token-hash confirmation URL supplied by Supabase.
-3. In Authentication → URL Configuration, add the deployed origin and the local development origin to the allowed redirect URLs. Add `/auth/confirm` as the redirect target if the dashboard requires an exact URL.
-4. Disable public sign-ups. The app requests OTP with `create_user: false`; invited addresses must already exist as Supabase Auth users. Invite/create those users from the Supabase dashboard.
-5. Set the environment variables above in the hosting platform and redeploy.
+1. Open Authentication → Providers → Email and enable email sign-in.
+2. Open Authentication → URL Configuration and add the app origin to **Redirect URLs**. Add the local origin (for example `http://localhost:3000/**`) only if developing locally.
+3. Set the email template's confirmation link to:
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
+   The app verifies this one-time token hash server-side.
+4. Disable public sign-ups. The app requests OTP with `create_user: false`, so create/invite each authorized user in Authentication → Users.
+5. Add each invited address to `STUDY_ALLOWED_EMAILS` in the deployment environment. Email comparison is case-insensitive.
+6. Redeploy after setting environment variables.
 
-## Current scope
+## Current scope and privacy
 
-The login request and confirmation endpoints are the first authentication slice. Before using this deployment with private study data, protect every page and API route with the authenticated-user guard and migrate existing guest-owned attempt records. Do not upload private question dumps or answer keys to this public repository.
+- The login page is `/login`.
+- The application only establishes a session for an email that appears in `STUDY_ALLOWED_EMAILS`.
+- Private quiz files, dumps, answer keys, and personal study notes must stay outside this public repository.
