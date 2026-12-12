@@ -9,8 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await getDatabase().execute(sql`select 1`);
-    const catalog = readQuizCatalog();
-    const knowledge = readKnowledgeCatalog();
+    const [catalog, knowledge] = await Promise.all([readQuizCatalog(), readKnowledgeCatalog()]);
     const errorCount = catalog.errors.length + knowledge.errors.length;
     return Response.json({
       status: errorCount === 0 ? "ok" : "degraded",
