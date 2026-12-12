@@ -39,6 +39,6 @@ export interface AttemptRepository {
     attemptId: string,
     expectedStatus: AttemptStatus,
     update: FinalAttemptUpdate,
-  ): Attempt | null;
+  ): Promise<Attempt | null>;
   listOwned(userId: string): AttemptSummary[];
 }
