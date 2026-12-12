@@ -9,7 +9,7 @@ type QuizPageProps = { params: Promise<{ quizId: string }> };
 
 export async function generateMetadata({ params }: QuizPageProps): Promise<Metadata> {
   const { quizId } = await params;
-  const quiz = getQuizById(quizId);
+  const quiz = await getQuizById(quizId);
   if (!quiz) return { title: "Quiz not found", robots: { index: false } };
 
   const description = quiz.description || `Take the ${quiz.title} quiz and review every answer with an explanation.`;
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: QuizPageProps): Promise<Metad
 export default async function QuizPage({ params }: QuizPageProps) {
   if (!await getSessionUserId()) redirect("/login");
   const { quizId } = await params;
-  const quiz = getQuizById(quizId);
+  const quiz = await getQuizById(quizId);
   if (!quiz) notFound();
 
   return <QuizWorkspace quizId={quiz.id} quizTitle={quiz.title} />;
