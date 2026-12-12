@@ -184,14 +184,14 @@ describe("attempt application", () => {
 
   it("autosaves selections and flags with optimistic versioning", async () => {
     const { dependencies } = harness();
-    const started = startOrResumeAttempt("user-1", quiz, dependencies);
+    const started = await startOrResumeAttempt("user-1", quiz, dependencies);
     const saved = await saveAttemptProgress("user-1", started.id, started.version, [
       { questionId: "q1", selectedOptions: ["A"], isFlagged: true },
     ], dependencies);
 
     expect(saved.version).toBe(2);
     expect(saved.answers[0]).toMatchObject({ selectedOptions: ["A"], isFlagged: true });
-    expect(saveAttemptProgress("user-1", started.id, 1, [
+    await expect(saveAttemptProgress("user-1", started.id, 1, [
       { questionId: "q1", selectedOptions: ["B"] },
     ], dependencies)).rejects.toThrow(AttemptApplicationError);
   });
@@ -199,7 +199,7 @@ describe("attempt application", () => {
   it("submits idempotently and calculates passing status on the server", async () => {
     const { dependencies } = harness();
     const passingQuiz = { ...quiz, settings: { ...quiz.settings, passingScore: 60 } };
-    const started = startOrResumeAttempt("user-1", passingQuiz, dependencies);
+    const started = await startOrResumeAttempt("user-1", passingQuiz, dependencies);
     await saveAttemptProgress("user-1", started.id, 1, [
       { questionId: "q1", selectedOptions: ["A"] },
       { questionId: "q2", selectedOptions: ["A", "B"] },
@@ -223,13 +223,13 @@ describe("attempt application", () => {
         reviewMode: "never" as const,
       },
     };
-    const started = startOrResumeAttempt("user-1", restrictedQuiz, dependencies);
+    const started = await startOrResumeAttempt("user-1", restrictedQuiz, dependencies);
     setNow("2026-01-01T00:02:00.000Z");
     const expired = await submitAttempt("user-1", started.id, dependencies);
 
     expect(expired.status).toBe("expired");
-    expect(startOrResumeAttempt("user-1", restrictedQuiz, dependencies)).rejects.toThrow(/at most 1/);
+    await expect(startOrResumeAttempt("user-1", restrictedQuiz, dependencies)).rejects.toThrow(/at most 1/);
     expect(await getOwnedAttemptReview("user-2", started.id, dependencies)).toBeNull();
-    expect(getOwnedAttemptReview("user-1", started.id, dependencies)).rejects.toThrow(/disabled/);
+    await expect(getOwnedAttemptReview("user-1", started.id, dependencies)).rejects.toThrow(/disabled/);
   });
 });
