@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { analyticsSubjectFrom } from "@/features/catalog/navigation";
@@ -19,6 +19,9 @@ export default async function KnowledgePage({ params, searchParams }: {
   searchParams: Promise<{ subject?: string | string[] }>;
 }) {
   await connection();
+  const userId = await getSessionUserId();
+  if (!userId) redirect("/login");
+
   const [{ topicId }, { subject }] = await Promise.all([params, searchParams]);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(topicId)) notFound();
   const catalog = readKnowledgeCatalog();
@@ -28,8 +31,7 @@ export default async function KnowledgePage({ params, searchParams }: {
   const topic = catalog.topics.get(topicId);
   if (!topic) notFound();
 
-  const userId = await getSessionUserId();
-  const report = userId ? getOwnedAnalyticsReport(userId) : null;
-  const stats = report?.subjects.find((item) => item.subject === topic.subject)?.topics.find((item) => item.topicId === topicId);
+  const report = getOwnedAnalyticsReport(userId);
+  const stats = report.subjects.find((item) => item.subject === topic.subject)?.topics.find((item) => item.topicId === topicId);
   return <KnowledgeLessonView topic={topic} stats={stats} filter={analyticsSubjectFrom(subject)} />;
 }
