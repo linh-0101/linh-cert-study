@@ -350,7 +350,7 @@ export async function getOwnedAttemptReview(
   attemptId: string,
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) return null;
   const attempt = await expireIfNeeded(stored, dependencies);
   if (attempt.status === "in_progress") return null;
