@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    return Response.json({ attempt: startOrResumeAttempt(userId, quiz) }, { status: 201 });
+    return Response.json({ attempt: await startOrResumeAttempt(userId, quiz) }, { status: 201 });
   } catch (error) {
     if (error instanceof AttemptApplicationError) {
       return Response.json({ error: error.message }, { status: 409 });
