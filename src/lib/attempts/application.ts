@@ -325,9 +325,9 @@ export async function submitAttempt(
   attemptId: string,
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) throw new AttemptApplicationError("ATTEMPT_NOT_FOUND", "Attempt not found.");
-  const attempt = expireIfNeeded(stored, dependencies);
+  const attempt = await expireIfNeeded(stored, dependencies);
   if (attempt.status !== "in_progress") return toReview(attempt);
   if (!attempt.settings.allowUnanswered && attempt.answers.some((answer) => answer.selectedOptions.length === 0)) {
     throw new AttemptApplicationError("QUIZ_INCOMPLETE", "Answer every question before submitting.");
@@ -363,14 +363,14 @@ export async function getOwnedAttemptReview(
 export async function listOwnedAttempts(
   userId: string,
   dependencies: ApplicationDependencies,
-): AttemptSummary[] {
+): Promise<AttemptSummary[]> {
   return (await dependencies.repository.listOwned(userId)).filter((attempt) => attempt.status !== "in_progress");
 }
 
 export async function getOwnedQuizAttemptStats(
   userId: string,
   dependencies: ApplicationDependencies,
-): Record<string, QuizAttemptStat> {
+): Promise<Record<string, QuizAttemptStat>> {
   const stats: Record<string, QuizAttemptStat> = {};
   for (const attempt of await dependencies.repository.listOwned(userId)) {
     const current = stats[attempt.quizId];
