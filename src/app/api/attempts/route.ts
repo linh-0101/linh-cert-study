@@ -2,12 +2,15 @@ import { z } from "zod";
 
 import { AttemptApplicationError } from "@/lib/attempts/application";
 import { startOrResumeAttempt } from "@/lib/attempts/server-attempt-service";
-import { requireSessionUserId } from "@/lib/auth/session";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getQuizById } from "@/lib/quizzes/repository";
 
 const startAttemptSchema = z.object({ quizId: z.string().min(1).max(120) });
 
 export async function POST(request: Request) {
+  const userId = await getSessionUserId();
+  if (!userId) return Response.json({ error: "Authentication is required." }, { status: 401 });
+
   const body = await request.json().catch((): unknown => null);
   const input = startAttemptSchema.safeParse(body);
   if (!input.success) {
@@ -20,7 +23,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    const userId = await requireSessionUserId();
     return Response.json({ attempt: startOrResumeAttempt(userId, quiz) }, { status: 201 });
   } catch (error) {
     if (error instanceof AttemptApplicationError) {
