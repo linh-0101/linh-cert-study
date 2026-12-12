@@ -15,7 +15,7 @@ function unauthorized() {
 
 export async function GET(request: Request) {
   if (!isAdminRequest(request)) return unauthorized();
-  const documents = readQuizDocuments().map((document) => ({
+  const documents = (await readQuizDocuments()).map((document) => ({
     sourceFile: document.sourceFile,
     markdown: document.markdown,
     summary: document.quiz ? toQuizSummary(document.quiz) : null,
@@ -34,7 +34,7 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const quiz = saveQuizDocument(input.data.sourceFile, input.data.markdown);
+    const quiz = await saveQuizDocument(input.data.sourceFile, input.data.markdown);
     return Response.json({ summary: toQuizSummary(quiz), published: quiz.published });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not save the quiz.";
