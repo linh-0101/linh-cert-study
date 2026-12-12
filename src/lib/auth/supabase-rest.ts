@@ -28,7 +28,8 @@ export function isEmailAllowed(email: string) {
 export async function requestEmailLink(email: string) {
   const settings = config();
   if (!settings) throw new Error("Supabase authentication is not configured.");
-  const response = await fetch(`${settings.url}/auth/v1/otp`, {
+  const redirectUrl = `${settings.siteUrl}/auth/confirm`;
+  const response = await fetch(`${settings.url}/auth/v1/otp?redirect_to=${encodeURIComponent(redirectUrl)}`, {
     method: "POST",
     headers: {
       apikey: settings.key,
@@ -37,7 +38,6 @@ export async function requestEmailLink(email: string) {
     body: JSON.stringify({
       email,
       create_user: false,
-      options: { emailRedirectTo: `${settings.siteUrl}/auth/confirm` },
     }),
     cache: "no-store",
   });
@@ -87,12 +87,47 @@ export async function getAuthenticatedUserId() {
   const settings = config();
   if (!settings) return null;
   const store = await cookies();
-  const token = store.get(accessCookie)?.value;
+  let token = store.get(accessCookie)?.value;
   if (!token) return null;
-  const response = await fetch(`${settings.url}/auth/v1/user`, {
+  let response = await fetch(`${settings.url}/auth/v1/user`, {
     headers: { apikey: settings.key, Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
+  if (response.status === 401) {
+    const refreshToken = store.get(refreshCookie)?.value;
+    if (!refreshToken) return null;
+    const refreshResponse = await fetch(`${settings.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { apikey: settings.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      cache: "no-store",
+    });
+    if (!refreshResponse.ok) {
+      await clearAuthCookies();
+      return null;
+    }
+    const refreshed: unknown = await refreshResponse.json();
+    if (!refreshed || typeof refreshed !== "object" || !("access_token" in refreshed) ||
+        typeof refreshed.access_token !== "string" || !("refresh_token" in refreshed) ||
+        typeof refreshed.refresh_token !== "string") {
+      await clearAuthCookies();
+      return null;
+    }
+    token = refreshed.access_token;
+    const cookieOptions = {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax" as const,
+      path: "/",
+      maxAge: 60 * 60,
+    };
+    store.set(accessCookie, refreshed.access_token, cookieOptions);
+    store.set(refreshCookie, refreshed.refresh_token, { ...cookieOptions, maxAge: 60 * 60 * 24 * 30 });
+    response = await fetch(`${settings.url}/auth/v1/user`, {
+      headers: { apikey: settings.key, Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+  }
   if (!response.ok) return null;
   const user: unknown = await response.json();
   if (!user || typeof user !== "object" || !("id" in user) || typeof user.id !== "string" ||
