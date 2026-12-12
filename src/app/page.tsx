@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 
 import { QuizCatalog } from "@/components/quiz-catalog";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -30,11 +31,13 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
 export default async function HomePage({ searchParams }: HomePageProps) {
   await connection();
   const [{ status, subject }, userId] = await Promise.all([searchParams, getSessionUserId()]);
+  if (!userId) redirect("/login");
+
   const tab = catalogTabFrom(status);
   const catalog = getPublicQuizCatalog();
   const knowledgeCatalog = readKnowledgeCatalog();
   const quizzes = catalog.quizzes.map(toQuizSummary);
-  const stats = userId ? getOwnedQuizAttemptStats(userId) : {};
+  const stats = getOwnedQuizAttemptStats(userId);
 
   return (
     <main className="mx-auto min-h-svh w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -54,7 +57,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         initialTab={tab}
         analytics={tab === "analytics" ? (
           <AnalyticsView
-            report={getOwnedAnalyticsReport(userId ?? "")}
+            report={getOwnedAnalyticsReport(userId)}
             filter={analyticsSubjectFrom(subject)}
             showErrors={process.env.NODE_ENV === "development"}
           />
