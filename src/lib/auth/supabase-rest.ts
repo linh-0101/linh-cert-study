@@ -8,8 +8,9 @@ const refreshCookie = "study_refresh_token";
 function config() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  if (!url || !key) return null;
-  return { url: url.replace(/\/$/, ""), key };
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!url || !key || !siteUrl) return null;
+  return { url: url.replace(/\/$/, ""), key, siteUrl: siteUrl.replace(/\/$/, "") };
 }
 
 export function isSupabaseAuthConfigured() {
@@ -36,7 +37,7 @@ export async function requestEmailLink(email: string) {
     body: JSON.stringify({
       email,
       create_user: false,
-      options: { emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm` },
+      options: { emailRedirectTo: `${settings.siteUrl}/auth/confirm` },
     }),
     cache: "no-store",
   });
@@ -51,6 +52,7 @@ export async function requestEmailLink(email: string) {
 export async function verifyEmailToken(tokenHash: string, type: string) {
   const settings = config();
   if (!settings) throw new Error("Supabase authentication is not configured.");
+  if (type !== "email") throw new Error("Unsupported sign-in link type.");
   const response = await fetch(`${settings.url}/auth/v1/verify`, {
     method: "POST",
     headers: {
