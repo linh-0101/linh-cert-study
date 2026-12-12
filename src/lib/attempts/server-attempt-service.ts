@@ -10,45 +10,45 @@ import {
   submitAttempt as submitAttemptUseCase,
 } from "./application";
 import type { ProgressUpdate } from "./repository-port";
-import { sqliteAttemptRepository } from "./sqlite-attempt-repository";
+import { postgresAttemptRepository } from "./postgres-attempt-repository";
 import type { Quiz } from "@/lib/quizzes/types";
 
 const dependencies = {
-  repository: sqliteAttemptRepository,
+  repository: postgresAttemptRepository,
   now: () => new Date(),
   random: Math.random,
   createId: () => crypto.randomUUID(),
 };
 
-export function startOrResumeAttempt(userId: string, quiz: Quiz) {
-  return startOrResumeAttemptUseCase(userId, quiz, dependencies);
+export async function startOrResumeAttempt(userId: string, quiz: Quiz) {
+  return await startOrResumeAttemptUseCase(userId, quiz, dependencies);
 }
 
-export function saveAttemptProgress(
+export async function saveAttemptProgress(
   userId: string,
   attemptId: string,
   expectedVersion: number,
   updates: ProgressUpdate[],
 ) {
-  return saveAttemptProgressUseCase(userId, attemptId, expectedVersion, updates, dependencies);
+  return await saveAttemptProgressUseCase(userId, attemptId, expectedVersion, updates, dependencies);
 }
 
-export function submitAttempt(userId: string, attemptId: string) {
-  return submitAttemptUseCase(userId, attemptId, dependencies);
+export async function submitAttempt(userId: string, attemptId: string) {
+  return await submitAttemptUseCase(userId, attemptId, dependencies);
 }
 
-export function getOwnedAttemptWorkspace(userId: string, attemptId: string) {
-  return getOwnedAttemptWorkspaceUseCase(userId, attemptId, dependencies);
+export async function getOwnedAttemptWorkspace(userId: string, attemptId: string) {
+  return await getOwnedAttemptWorkspaceUseCase(userId, attemptId, dependencies);
 }
 
-export function getOwnedAttemptReview(userId: string, attemptId: string) {
-  return getOwnedAttemptReviewUseCase(userId, attemptId, dependencies);
+export async function getOwnedAttemptReview(userId: string, attemptId: string) {
+  return await getOwnedAttemptReviewUseCase(userId, attemptId, dependencies);
 }
 
-export function listOwnedAttempts(userId: string) {
-  return listOwnedAttemptsUseCase(userId, dependencies);
+export async function listOwnedAttempts(userId: string) {
+  return await listOwnedAttemptsUseCase(userId, dependencies);
 }
 
-export function getOwnedQuizAttemptStats(userId: string) {
-  return getOwnedQuizAttemptStatsUseCase(userId, dependencies);
+export async function getOwnedQuizAttemptStats(userId: string) {
+  return await getOwnedQuizAttemptStatsUseCase(userId, dependencies);
 }
