@@ -17,7 +17,7 @@ export async function GET(
 
   const { assetPath } = await params;
   if (assetPath.length === 0 || assetPath.some((segment) =>
-    !segment || segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\\\")
+    !segment || segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\")
   )) notFound();
 
   const key = assetPath.join("/");
@@ -27,7 +27,7 @@ export async function GET(
   }).from(quizAssets).where(eq(quizAssets.assetPath, key)).limit(1);
 
   if (!asset[0]) notFound();
-  return new Response(asset[0].data, {
+  return new Response(new Uint8Array(asset[0].data), {
     headers: {
       "Content-Type": asset[0].contentType,
       "Cache-Control": "private, max-age=3600",
