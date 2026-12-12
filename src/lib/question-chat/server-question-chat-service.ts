@@ -10,16 +10,16 @@ import {
 } from "@/lib/question-chat/application";
 import type { QuestionChatContextRequest } from "@/lib/question-chat/contracts";
 
-export function getOwnedQuestionChatContext(
+export async function getOwnedQuestionChatContext(
   userId: string,
   request: QuestionChatContextRequest,
 ) {
   if (request.mode === "review") {
-    const attempt = getOwnedAttemptReview(userId, request.attemptId);
+    const attempt = await getOwnedAttemptReview(userId, request.attemptId);
     return attempt ? questionChatContextFromReview(attempt, request) : null;
   }
 
-  const attempt = getOwnedAttemptWorkspace(userId, request.attemptId);
+  const attempt = await getOwnedAttemptWorkspace(userId, request.attemptId);
   return attempt ? questionChatContextFromWorkspace(attempt, request) : null;
 }
 
