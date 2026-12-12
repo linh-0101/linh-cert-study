@@ -35,3 +35,16 @@ Before first use, run `bun run db:migrate` from a trusted local environment with
 - The login page is `/login`.
 - The application only establishes a session for an email that appears in `STUDY_ALLOWED_EMAILS`.
 - Private quiz files, dumps, answer keys, and personal study notes must stay outside this public repository.
+
+
+## Import private quiz and knowledge content
+
+Quiz and knowledge Markdown files are stored in PostgreSQL at runtime. Keep the source files on your private machine; do not commit them to this public repository.
+
+1. Configure `DATABASE_URL` locally using the Supabase PostgreSQL connection string.
+2. Put quiz Markdown files in `content/quizzes/` and knowledge Markdown files in `content/knowledge/`.
+3. Run `bun run db:migrate` to create/update the PostgreSQL schema.
+4. Run `bun run db:import-content` to validate and upsert the local Markdown files into Supabase.
+5. Check `/api/health` after the application is deployed.
+
+The import command only uploads Markdown files from those two local directories. It does not upload Word dumps, PDFs, answer-key files, or any other file type. Keep `DATABASE_URL` secret and never paste it into source control.
