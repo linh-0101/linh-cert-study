@@ -1,5 +1,4 @@
 import { drizzle } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import * as schema from "@/db/schema";
@@ -10,7 +9,6 @@ type SqlClient = ReturnType<typeof postgres>;
 const globalForDatabase = globalThis as typeof globalThis & {
   markqDatabase?: MarkqDatabase;
   markqSql?: SqlClient;
-  markqMigration?: Promise<void>;
 };
 
 function createDatabase() {
@@ -36,11 +34,3 @@ export function getDatabase() {
   return globalForDatabase.markqDatabase;
 }
 
-export async function migrateDatabase() {
-  if (!globalForDatabase.markqMigration) {
-    globalForDatabase.markqMigration = migrate(getDatabase(), {
-      migrationsFolder: "./drizzle-pg",
-    });
-  }
-  await globalForDatabase.markqMigration;
-}
