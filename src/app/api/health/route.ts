@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    getDatabase().run(sql`select 1`);
+    await getDatabase().execute(sql`select 1`);
     const catalog = readQuizCatalog();
     const knowledge = readKnowledgeCatalog();
     const errorCount = catalog.errors.length + knowledge.errors.length;
