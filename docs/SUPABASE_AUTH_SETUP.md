@@ -15,7 +15,7 @@ The Supabase URL and publishable key are intended for client-side project identi
 
 ## PostgreSQL database
 
-Set `DATABASE_URL` to the Supabase PostgreSQL connection string (use the session pooler connection string for serverless deployments when recommended by Supabase). Keep the password private and store this value only in Vercel Environment Variables and local `.env.local`.
+Set `DATABASE_URL` to the Supabase PostgreSQL connection string. For Vercel serverless functions, prefer the **Transaction pooler** connection string (typically port `6543`); the app's PostgreSQL client has prepared statements disabled to support transaction pooling. Use a direct or Session pooler connection for local migration/import tasks if the Transaction pooler is unavailable or unsuitable for your network. Keep the database password private and store this value only in Vercel Environment Variables and local `.env.local`.
 
 Before first use, run `bun run db:migrate` from a trusted local environment with `DATABASE_URL` set. This creates the app tables, including quiz/knowledge Markdown and private quiz image assets. The migration is safe to re-run. Then run `bun run db:verify` to confirm the connection and all six required tables before importing content.
 
