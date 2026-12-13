@@ -21,16 +21,25 @@ const assetContentTypes: Record<string, string> = {
   ".webp": "image/webp",
 };
 
-async function markdownFiles(directory: string) {
+async function markdownFiles(directory: string, baseDirectory = directory): Promise<string[]> {
+  let entries: Awaited<ReturnType<typeof fs.readdir>>;
   try {
-    return (await fs.readdir(directory, { withFileTypes: true }))
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name)
-      .sort((a, b) => a.localeCompare(b));
+    entries = await fs.readdir(directory, { withFileTypes: true });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
+
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...await markdownFiles(fullPath, baseDirectory));
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+      files.push(path.relative(baseDirectory, fullPath).split(path.sep).join("/"));
+    }
+  }
+  return files.sort((a, b) => a.localeCompare(b));
 }
 
 async function assetFiles(directory: string, baseDirectory = directory): Promise<string[]> {
@@ -57,7 +66,7 @@ const quizIds = new Set<string>();
 const topicReferences: Array<{ sourceFile: string; questionId: string; topicId: string }> = [];
 
 for (const sourceFile of await markdownFiles(quizDirectory)) {
-  const markdown = await fs.readFile(path.join(quizDirectory, sourceFile), "utf8");
+  const markdown = await fs.readFile(path.join(quizDirectory, ...sourceFile.split("/")), "utf8");
   const quiz = parseQuizMarkdown(markdown, sourceFile);
   if (quizIds.has(quiz.id)) throw new Error(`Duplicate quiz ID: ${quiz.id} (${sourceFile})`);
   quizIds.add(quiz.id);
@@ -71,7 +80,7 @@ const knowledgeRows: Array<{ sourceFile: string; markdown: string }> = [];
 const knownTopics = new Map<string, KnowledgeTopic>();
 
 for (const sourceFile of await markdownFiles(knowledgeDirectory)) {
-  const markdown = await fs.readFile(path.join(knowledgeDirectory, sourceFile), "utf8");
+  const markdown = await fs.readFile(path.join(knowledgeDirectory, ...sourceFile.split("/")), "utf8");
   const document = parseKnowledgeMarkdown(markdown, sourceFile);
   validateKnowledgeDocument(document, knownTopics);
   for (const topic of document.topics) knownTopics.set(topic.id, topic);
