@@ -17,7 +17,7 @@ The Supabase URL and publishable key are intended for client-side project identi
 
 Set `DATABASE_URL` to the Supabase PostgreSQL connection string (use the session pooler connection string for serverless deployments when recommended by Supabase). Keep the password private and store this value only in Vercel Environment Variables and local `.env.local`.
 
-Before first use, run `bun run db:migrate` from a trusted local environment with `DATABASE_URL` set. This creates the app tables, including quiz/knowledge Markdown and private quiz image assets. The migration is safe to re-run.
+Before first use, run `bun run db:migrate` from a trusted local environment with `DATABASE_URL` set. This creates the app tables, including quiz/knowledge Markdown and private quiz image assets. The migration is safe to re-run. Then run `bun run db:verify` to confirm the connection and all six required tables before importing content.
 
 ## Supabase dashboard
 
