@@ -1,123 +1,77 @@
 import "server-only";
 
-import fs from "node:fs";
-import path from "node:path";
+import { asc, eq } from "drizzle-orm";
 
+import { getDatabase } from "@/lib/db";
+import { quizDocuments as quizDocumentsTable } from "@/db/schema";
 import { parseQuizMarkdown, QuizFormatError } from "./parser";
 import type { Quiz } from "./types";
 import { toQuizSummary } from "./types";
 
-const quizzesDirectory = path.join(process.cwd(), "content", "quizzes");
+export type QuizCatalog = { quizzes: Quiz[]; errors: QuizFormatError[] };
+export type QuizDocument = { sourceFile: string; markdown: string; quiz: Quiz | null; error: string | null };
 
-export type QuizCatalog = {
-  quizzes: Quiz[];
-  errors: QuizFormatError[];
-};
-
-export type QuizDocument = {
-  sourceFile: string;
-  markdown: string;
-  quiz: Quiz | null;
-  error: string | null;
-};
-
-function markdownFiles() {
-  if (!fs.existsSync(quizzesDirectory)) return [];
-  return fs
-    .readdirSync(quizzesDirectory)
-    .filter((file) => file.endsWith(".md"))
-    .toSorted((a, b) => a.localeCompare(b));
+async function rows() {
+  return getDatabase().select().from(quizDocumentsTable).orderBy(asc(quizDocumentsTable.sourceFile));
 }
 
-export function readQuizCatalog(): QuizCatalog {
-  if (!fs.existsSync(quizzesDirectory)) {
-    return { quizzes: [], errors: [] };
-  }
-
+export async function readQuizCatalog(): Promise<QuizCatalog> {
   const quizzes: Quiz[] = [];
   const errors: QuizFormatError[] = [];
   const seenIds = new Set<string>();
-
-  const files = markdownFiles();
-
-  for (const file of files) {
+  for (const row of await rows()) {
     try {
-      const raw = fs.readFileSync(path.join(quizzesDirectory, file), "utf8");
-      const quiz = parseQuizMarkdown(raw, file);
-      if (seenIds.has(quiz.id)) {
-        throw new QuizFormatError(file, `duplicate quiz ID: ${quiz.id}`);
-      }
+      const quiz = parseQuizMarkdown(row.markdown, row.sourceFile);
+      if (seenIds.has(quiz.id)) throw new QuizFormatError(row.sourceFile, `duplicate quiz ID: ${quiz.id}`);
       seenIds.add(quiz.id);
       if (quiz.published) quizzes.push(quiz);
     } catch (error) {
-      const formatError =
-        error instanceof QuizFormatError
-          ? error
-          : new QuizFormatError(file, error instanceof Error ? error.message : "unknown error");
-      errors.push(formatError);
-      if (process.env.NODE_ENV !== "test") console.error(formatError.message);
+      const issue = error instanceof QuizFormatError ? error : new QuizFormatError(row.sourceFile, error instanceof Error ? error.message : "unknown error");
+      errors.push(issue);
+      if (process.env.NODE_ENV !== "test") console.error(issue.message);
     }
   }
-
   quizzes.sort((a, b) => a.title.localeCompare(b.title, "vi"));
   return { quizzes, errors };
 }
 
-export function getQuizById(id: string) {
-  return readQuizCatalog().quizzes.find(
-    (quiz) => quiz.id === id && quiz.visibility !== "private",
-  ) ?? null;
+export async function getQuizById(id: string) {
+  const catalog = await readQuizCatalog();
+  return catalog.quizzes.find((quiz) => quiz.id === id && quiz.visibility !== "private") ?? null;
 }
 
-export function getQuizSummaries() {
-  return readQuizCatalog().quizzes
-    .filter((quiz) => quiz.visibility === "public")
-    .map(toQuizSummary);
+export async function getQuizSummaries() {
+  return (await readQuizCatalog()).quizzes.filter((quiz) => quiz.visibility === "public").map(toQuizSummary);
 }
 
-export function getPublicQuizCatalog() {
-  const catalog = readQuizCatalog();
-  return {
-    quizzes: catalog.quizzes.filter((quiz) => quiz.visibility === "public"),
-    errors: catalog.errors,
-  };
+export async function getPublicQuizCatalog() {
+  const catalog = await readQuizCatalog();
+  return { quizzes: catalog.quizzes.filter((quiz) => quiz.visibility === "public"), errors: catalog.errors };
 }
 
-export function readQuizDocuments(): QuizDocument[] {
-  return markdownFiles().map((sourceFile) => {
-    const markdown = fs.readFileSync(path.join(quizzesDirectory, sourceFile), "utf8");
+export async function readQuizDocuments(): Promise<QuizDocument[]> {
+  return (await rows()).map((row) => {
     try {
-      return { sourceFile, markdown, quiz: parseQuizMarkdown(markdown, sourceFile), error: null };
+      return { sourceFile: row.sourceFile, markdown: row.markdown, quiz: parseQuizMarkdown(row.markdown, row.sourceFile), error: null };
     } catch (error) {
-      return {
-        sourceFile,
-        markdown,
-        quiz: null,
-        error: error instanceof Error ? error.message : "Unknown quiz format error",
-      };
+      return { sourceFile: row.sourceFile, markdown: row.markdown, quiz: null, error: error instanceof Error ? error.message : "Unknown quiz format error" };
     }
   });
 }
 
-export function saveQuizDocument(sourceFile: string, markdown: string) {
+export async function saveQuizDocument(sourceFile: string, markdown: string) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(sourceFile)) {
     throw new QuizFormatError(sourceFile, "filename must use kebab-case and end in .md");
   }
   const quiz = parseQuizMarkdown(markdown, sourceFile);
-  const duplicate = readQuizDocuments().find(
-    (document) => document.sourceFile !== sourceFile && document.quiz?.id === quiz.id,
-  );
-  if (duplicate) {
-    throw new QuizFormatError(sourceFile, `quiz ID is already used by ${duplicate.sourceFile}`);
-  }
-  fs.mkdirSync(quizzesDirectory, { recursive: true });
-  const destination = path.join(quizzesDirectory, sourceFile);
-  const temporary = path.join(quizzesDirectory, `.${sourceFile}.${crypto.randomUUID()}.tmp`);
-  try {
-    fs.writeFileSync(temporary, markdown, { encoding: "utf8", flag: "wx" });
-    fs.renameSync(temporary, destination);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
+  const documents = await readQuizDocuments();
+  const duplicate = documents.find((document) => document.sourceFile !== sourceFile && document.quiz?.id === quiz.id);
+  if (duplicate) throw new QuizFormatError(sourceFile, `quiz ID is already used by ${duplicate.sourceFile}`);
+  await getDatabase().insert(quizDocumentsTable).values({ sourceFile, markdown })
+    .onConflictDoUpdate({ target: quizDocumentsTable.sourceFile, set: { markdown, updatedAt: new Date() } });
   return quiz;
+}
+
+export async function deleteQuizDocument(sourceFile: string) {
+  await getDatabase().delete(quizDocumentsTable).where(eq(quizDocumentsTable.sourceFile, sourceFile));
 }

@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: AttemptRouteContext) {
   if (!userId) return Response.json({ error: "Attempt not found." }, { status: 404 });
 
   const { attemptId } = await params;
-  const attempt = getOwnedAttemptWorkspace(userId, attemptId);
+  const attempt = await getOwnedAttemptWorkspace(userId, attemptId);
   return attempt
     ? Response.json({ attempt })
     : Response.json({ error: "Attempt not found." }, { status: 404 });
@@ -43,7 +43,7 @@ export async function PATCH(request: Request, { params }: AttemptRouteContext) {
 
   const { attemptId } = await params;
   try {
-    const attempt = saveAttemptProgress(userId, attemptId, input.data.version, input.data.updates);
+    const attempt = await saveAttemptProgress(userId, attemptId, input.data.version, input.data.updates);
     return Response.json({ attempt });
   } catch (error) {
     if (error instanceof AttemptApplicationError) {

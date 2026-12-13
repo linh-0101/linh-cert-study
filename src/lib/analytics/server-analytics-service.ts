@@ -6,8 +6,8 @@ import { readQuizCatalog } from "@/lib/quizzes/repository";
 import { buildAnalyticsReport } from "./application";
 import { readOwnedAnalyticsAnswers } from "./repository";
 
-export function getOwnedAnalyticsReport(userId: string) {
-  const quizCatalog = readQuizCatalog();
+export async function getOwnedAnalyticsReport(userId: string) {
+  const quizCatalog = await readQuizCatalog();
   const fallbackTopicIds = new Map<string, string>();
   for (const quiz of quizCatalog.quizzes) {
     for (const question of quiz.questions) {
@@ -15,9 +15,9 @@ export function getOwnedAnalyticsReport(userId: string) {
     }
   }
 
-  const knowledgeCatalog = readKnowledgeCatalog();
+  const knowledgeCatalog = await readKnowledgeCatalog();
   return buildAnalyticsReport(
-    readOwnedAnalyticsAnswers(userId),
+    await readOwnedAnalyticsAnswers(userId),
     knowledgeCatalog.topics,
     fallbackTopicIds,
     knowledgeCatalog.errors.map((error) => error.message),

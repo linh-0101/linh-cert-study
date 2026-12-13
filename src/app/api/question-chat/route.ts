@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const context = getOwnedQuestionChatContext(userId, input.data.context);
+    const context = await getOwnedQuestionChatContext(userId, input.data.context);
     if (!context) {
       return Response.json({ error: "The question context was not found." }, { status: 404 });
     }

@@ -10,8 +10,7 @@ const directory = path.join(process.cwd(), "content", "quizzes");
 const knowledgeDirectory = path.join(process.cwd(), "content", "knowledge");
 
 if (!fs.existsSync(directory)) {
-  console.error("The content/quizzes directory was not found.");
-  process.exitCode = 1;
+  console.log("No private quiz content found; skipping local content validation in this checkout.");
 } else {
   const files = fs.readdirSync(directory).filter((file) => file.endsWith(".md"));
   const ids = new Set<string>();

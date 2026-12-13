@@ -194,7 +194,7 @@ function answersFromAttempt(attempt: Attempt): SubmittedAnswers {
   return Object.fromEntries(attempt.answers.map((answer) => [answer.questionId, answer.selectedOptions]));
 }
 
-function finalizeAttempt(
+async function finalizeAttempt(
   attempt: Attempt,
   status: "submitted" | "expired",
   dependencies: ApplicationDependencies,
@@ -204,7 +204,7 @@ function finalizeAttempt(
   const result = gradeQuiz(quizFromAttempt(attempt), answersFromAttempt(attempt));
   const now = dependencies.now().toISOString();
   const passingScore = attempt.settings.passingScore;
-  const finalized = dependencies.repository.finalize(attempt.userId, attempt.id, "in_progress", {
+  const finalized = await dependencies.repository.finalize(attempt.userId, attempt.id, "in_progress", {
     status,
     correctCount: result.correctCount,
     incorrectCount: result.incorrectCount,
@@ -226,10 +226,10 @@ function finalizeAttempt(
   return finalized;
 }
 
-function expireIfNeeded(attempt: Attempt, dependencies: ApplicationDependencies) {
+async function expireIfNeeded(attempt: Attempt, dependencies: ApplicationDependencies) {
   if (!isExpired(attempt, dependencies.now())) return attempt;
   const status = attempt.settings.expireBehavior === "auto-submit" ? "submitted" : "expired";
-  return finalizeAttempt(attempt, status, dependencies);
+  return await finalizeAttempt(attempt, status, dependencies);
 }
 
 function validateProgress(attempt: Attempt, updates: ProgressUpdate[]) {
@@ -259,21 +259,21 @@ function validateProgress(attempt: Attempt, updates: ProgressUpdate[]) {
   }
 }
 
-export function startOrResumeAttempt(
+export async function startOrResumeAttempt(
   userId: string,
   quiz: Quiz,
   dependencies: ApplicationDependencies,
 ) {
   const now = dependencies.now().toISOString();
-  dependencies.repository.ensureUser(userId, "Guest", now);
-  const existing = dependencies.repository.findInProgress(userId, quiz.id);
+  await dependencies.repository.ensureUser(userId, "Guest", now);
+  const existing = await dependencies.repository.findInProgress(userId, quiz.id);
   if (existing) {
-    const current = expireIfNeeded(existing, dependencies);
+    const current = await expireIfNeeded(existing, dependencies);
     if (current.status === "in_progress") return toWorkspace(current);
   }
 
   const limit = quiz.settings.attemptsAllowed;
-  if (limit !== null && dependencies.repository.countFinalized(userId, quiz.id) >= limit) {
+  if (limit !== null && (await dependencies.repository.countFinalized(userId, quiz.id)) >= limit) {
     throw new AttemptApplicationError(
       "ATTEMPT_LIMIT_REACHED",
       `This quiz allows at most ${limit} attempt${limit === 1 ? "" : "s"}.`,
@@ -281,26 +281,26 @@ export function startOrResumeAttempt(
   }
 
   const draft = createDraftAttempt(userId, quiz, dependencies);
-  dependencies.repository.create(draft);
+  await dependencies.repository.create(draft);
   return toWorkspace(draft);
 }
 
-export function saveAttemptProgress(
+export async function saveAttemptProgress(
   userId: string,
   attemptId: string,
   expectedVersion: number,
   updates: ProgressUpdate[],
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) throw new AttemptApplicationError("ATTEMPT_NOT_FOUND", "Attempt not found.");
-  const attempt = expireIfNeeded(stored, dependencies);
+  const attempt = await expireIfNeeded(stored, dependencies);
   if (attempt.status !== "in_progress") return toWorkspace(attempt);
 
   validateProgress(attempt, updates);
   let saved: Attempt | null;
   try {
-    saved = dependencies.repository.saveProgress(
+    saved = await dependencies.repository.saveProgress(
       userId,
       attemptId,
       expectedVersion,
@@ -320,39 +320,39 @@ export function saveAttemptProgress(
   return toWorkspace(saved);
 }
 
-export function submitAttempt(
+export async function submitAttempt(
   userId: string,
   attemptId: string,
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) throw new AttemptApplicationError("ATTEMPT_NOT_FOUND", "Attempt not found.");
-  const attempt = expireIfNeeded(stored, dependencies);
+  const attempt = await expireIfNeeded(stored, dependencies);
   if (attempt.status !== "in_progress") return toReview(attempt);
   if (!attempt.settings.allowUnanswered && attempt.answers.some((answer) => answer.selectedOptions.length === 0)) {
     throw new AttemptApplicationError("QUIZ_INCOMPLETE", "Answer every question before submitting.");
   }
-  return toReview(finalizeAttempt(attempt, "submitted", dependencies));
+  return toReview(await finalizeAttempt(attempt, "submitted", dependencies));
 }
 
-export function getOwnedAttemptWorkspace(
+export async function getOwnedAttemptWorkspace(
   userId: string,
   attemptId: string,
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) return null;
-  return toWorkspace(expireIfNeeded(stored, dependencies));
+  return toWorkspace(await expireIfNeeded(stored, dependencies));
 }
 
-export function getOwnedAttemptReview(
+export async function getOwnedAttemptReview(
   userId: string,
   attemptId: string,
   dependencies: ApplicationDependencies,
 ) {
-  const stored = dependencies.repository.findOwnedById(userId, attemptId);
+  const stored = await dependencies.repository.findOwnedById(userId, attemptId);
   if (!stored) return null;
-  const attempt = expireIfNeeded(stored, dependencies);
+  const attempt = await expireIfNeeded(stored, dependencies);
   if (attempt.status === "in_progress") return null;
   if (attempt.settings.reviewMode === "never") {
     throw new AttemptApplicationError("REVIEW_DISABLED", "Review is disabled for this quiz.");
@@ -360,19 +360,19 @@ export function getOwnedAttemptReview(
   return toReview(attempt);
 }
 
-export function listOwnedAttempts(
+export async function listOwnedAttempts(
   userId: string,
   dependencies: ApplicationDependencies,
-): AttemptSummary[] {
-  return dependencies.repository.listOwned(userId).filter((attempt) => attempt.status !== "in_progress");
+): Promise<AttemptSummary[]> {
+  return (await dependencies.repository.listOwned(userId)).filter((attempt) => attempt.status !== "in_progress");
 }
 
-export function getOwnedQuizAttemptStats(
+export async function getOwnedQuizAttemptStats(
   userId: string,
   dependencies: ApplicationDependencies,
-): Record<string, QuizAttemptStat> {
+): Promise<Record<string, QuizAttemptStat>> {
   const stats: Record<string, QuizAttemptStat> = {};
-  for (const attempt of dependencies.repository.listOwned(userId)) {
+  for (const attempt of await dependencies.repository.listOwned(userId)) {
     const current = stats[attempt.quizId];
     if (!current) {
       stats[attempt.quizId] = {

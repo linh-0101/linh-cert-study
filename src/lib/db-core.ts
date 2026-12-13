@@ -1,42 +1,36 @@
-import fs from "node:fs";
-import path from "node:path";
-
-import { Database } from "bun:sqlite";
-import { drizzle } from "drizzle-orm/bun-sqlite";
-import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 
 import * as schema from "@/db/schema";
 
 type MarkqDatabase = ReturnType<typeof createDatabase>;
+type SqlClient = ReturnType<typeof postgres>;
 
 const globalForDatabase = globalThis as typeof globalThis & {
   markqDatabase?: MarkqDatabase;
+  markqSql?: SqlClient;
 };
 
-function databasePath() {
-  const configured = process.env.DATABASE_URL ?? "./data/markq.db";
-  const withoutFilePrefix = configured.startsWith("file:") ? configured.slice(5) : configured;
-  return path.resolve(/* turbopackIgnore: true */ process.cwd(), withoutFilePrefix);
-}
-
 function createDatabase() {
-  const filename = databasePath();
-  fs.mkdirSync(path.dirname(filename), { recursive: true });
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is required. Configure the Supabase PostgreSQL connection string.");
+  }
 
-  const sqlite = new Database(filename);
-  sqlite.run("PRAGMA journal_mode = WAL");
-  sqlite.run("PRAGMA foreign_keys = ON");
-
-  const database = drizzle(sqlite, { schema });
-  migrate(database, { migrationsFolder: path.join(process.cwd(), "drizzle") });
-
-  return database;
+  const sql = postgres(connectionString, {
+    max: 1,
+    prepare: false,
+    idle_timeout: 20,
+    connect_timeout: 15,
+  });
+  globalForDatabase.markqSql = sql;
+  return drizzle(sql, { schema });
 }
 
 export function getDatabase() {
   if (!globalForDatabase.markqDatabase) {
     globalForDatabase.markqDatabase = createDatabase();
   }
-
   return globalForDatabase.markqDatabase;
 }
+

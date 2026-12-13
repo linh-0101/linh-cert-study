@@ -17,13 +17,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "The start request is invalid." }, { status: 400 });
   }
 
-  const quiz = getQuizById(input.data.quizId);
+  const quiz = await getQuizById(input.data.quizId);
   if (!quiz) {
     return Response.json({ error: "The quiz was not found or is not published." }, { status: 404 });
   }
 
   try {
-    return Response.json({ attempt: startOrResumeAttempt(userId, quiz) }, { status: 201 });
+    return Response.json({ attempt: await startOrResumeAttempt(userId, quiz) }, { status: 201 });
   } catch (error) {
     if (error instanceof AttemptApplicationError) {
       return Response.json({ error: error.message }, { status: 409 });

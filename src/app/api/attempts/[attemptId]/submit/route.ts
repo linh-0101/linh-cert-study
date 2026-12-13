@@ -10,7 +10,7 @@ export async function POST(_request: Request, { params }: SubmitRouteContext) {
 
   const { attemptId } = await params;
   try {
-    const attempt = submitAttempt(userId, attemptId);
+    const attempt = await submitAttempt(userId, attemptId);
     return Response.json({ attemptId: attempt.id, status: attempt.status });
   } catch (error) {
     if (error instanceof AttemptApplicationError) {
